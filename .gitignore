@@ -1,0 +1,15 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+*.tmp
+~*.dll
+
+# Jogo exportado
+/build/
+*.exe
+*.pck
+
+# Sistema
+.DS_Store
+Thumbs.db
