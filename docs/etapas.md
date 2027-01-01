@@ -5,7 +5,7 @@ A ordem segue o risco: primeiro o que pode não funcionar, depois o que só dá 
 | Etapa | O que fica pronto | Como saber que terminou |
 |---|---|---|
 | 1. História | Roteiro cena por cena | ✅ Aprovado em 1º de janeiro de 2027 |
-| 2. Estrutura | Estes documentos e as pastas do projeto | Caego aprova o desenho do jogo |
+| 2. Estrutura | Estes documentos e as pastas do projeto | ✅ Aprovada em 1º de janeiro de 2027 |
 | 3. Visual | Aparência dos personagens e estilo dos planetas | Caego reconhece a Paçoca e os amigos nos desenhos |
 | 4. Teste de movimento | Paçoca em um cenário cinza: andar, pular, rolar, cabeçada, sonar e câmera | É gostoso de controlar e roda bem em um computador simples |
 | 5. Primeira parte jogável | Abertura, Feira do Osso e Quintal completos, com missões extras, arte e som | Crianças de 10 a 12 anos jogam sem ajuda e querem continuar |

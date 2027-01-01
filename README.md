@@ -2,7 +2,7 @@
 
 Jogo de aventura 3D para computador. A Paçoca, uma bulldog francês de pelagem fulva e patrulheira espacial, atravessa quatro planetas para resgatar os amigos Florzinha, Stark, Dino e Vandinha.
 
-**Situação:** em planejamento. O roteiro está aprovado e ainda não existe versão jogável.
+**Situação:** em planejamento. O roteiro e a estrutura estão aprovados, e ainda não existe versão jogável.
 
 | Documento | O que responde |
 |---|---|
