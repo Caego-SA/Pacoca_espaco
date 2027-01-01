@@ -110,7 +110,7 @@ Cada luta tem três etapas, e a última sempre depende de ajuda.
 
 ### General Pelúcio, o braço direito
 
-Pelúcio é um chow-chow macho, enorme e felpudo, de língua azul, apaixonado pela Comandante Rapadura. Comanda os outros quatro generais e faz tudo por ela, que sempre o trata mal. É educado e nunca usa armas: luta com o corpo e com o pelo.
+Pelúcio é um chow-chow macho, enorme e felpudo, de língua azul, apaixonado pela Comandante Rapadura. Comanda os outros quatro generais e faz tudo por ela, que sempre o trata mal. É brabo e mete medo em todos, até nos próprios generais. Só a comandante não tem medo dele. Nunca usa armas: luta com o corpo e com o pelo.
 
 | Onde | Papel na fase |
 |---|---|
@@ -128,7 +128,16 @@ Pelúcio é um chow-chow macho, enorme e felpudo, de língua azul, apaixonado pe
   2. Trocar entre os amigos para abrir o pelo: o propulsor do Stark sopra, e a Florzinha segura.
   3. Resistir aos ataques mais fortes sob o escudo da Vandinha, até a cena seguinte do roteiro.
 
-Quando ele aparece, o jogador também vê ou ouve como a comandante o trata. Assim o rival vai dando mais pena do que medo.
+**Como ele mete medo 🔶:** o jogador percebe que ele está chegando antes de vê-lo.
+
+- O chão treme, a música some e ouve-se um rosnado grave.
+- Os robôs da Legião param e batem continência, e os moradores se escondem.
+- As orelhas da Paçoca baixam, e o amigo que a acompanha fica atrás dela.
+- No duelo em Ferrugem não dá para vencê-lo, só aguentar. Isso faz a luta na Colosso pesar.
+
+O medo vem do tamanho, do som e da reação dos outros, sem sangue nem crueldade, por causa da idade do público.
+
+**O contraste:** diante da comandante, e só dela, ele abaixa as orelhas e obedece, mesmo maltratado. É a única pista de que existe algo além da braveza.
 
 ### Inimigos comuns 🔶
 
