@@ -110,19 +110,25 @@ Cada luta tem três etapas, e a última sempre depende de ajuda.
 
 ### General Pelúcia, o braço direito
 
-Pelúcia é um chow-chow enorme e fofo, apaixonado pela Comandante Rapadura. Faz tudo por ela, e ela sempre o trata mal. No jogo ele é o rival que volta: cada general guarda um planeta, mas o Pelúcia persegue a Paçoca por todos. 🔶
+Pelúcia é um chow-chow enorme e felpudo, de língua azul, apaixonado pela Comandante Rapadura. Comanda os outros quatro generais e faz tudo por ela, que sempre o trata mal. É educado e nunca usa armas: luta com o corpo e com o pelo.
 
-**Como ele luta 🔶:** a cabeçada afunda no pelo e a Paçoca quica para trás. Para vencê-lo, é preciso usar o lugar contra o pelo dele. Cada encontro é curto, no meio da fase, e termina com ele recuando para dar a notícia à comandante.
-
-| Onde | O que o jogador faz |
+| Onde | Papel na fase |
 |---|---|
-| Quintal | Atraí-lo para os carrapichos, que grudam no pelo até ele mal conseguir andar |
-| Ferrugem | Fazê-lo passar pelas esteiras, que enchem o pelo de eletricidade e atraem sucata |
-| Maré | Molhá-lo com as ondas, porque o pelo encharcado pesa demais |
-| Penumbra | Descobri-lo no escuro: ele se esconde bem, mas a sombra é grande demais |
-| Colosso | Luta completa em três etapas, que junta os truques dos quatro planetas |
+| Abertura | Aparece na captura da patrulha |
+| Quintal | Cena no fim da fase, sem luta |
+| Ferrugem | Primeiro duelo, curto, interrompido quando a comandante o chama |
+| Maré | Cena no fim da fase, sem luta |
+| Colosso | Luta principal. O desfecho segue o roteiro |
 
-Antes ou depois de cada encontro, o rádio dele fica ligado e o jogador ouve como a comandante o trata. Assim, a cada planeta, o rival dá mais pena do que medo. As falas e o destino dele são definidos no roteiro.
+**Como ele luta 🔶:** a cabeçada afunda no pelo e a Paçoca quica para trás. Bater de frente não funciona, e é preciso usar o lugar e os amigos.
+
+- **Duelo em Ferrugem:** o jogador descobre que a cabeçada não funciona e atrai o Pelúcia para as esteiras. O pelo se enche de eletricidade e gruda sucata, o que o deixa lento até a comandante chamá-lo.
+- **Luta na Colosso, em três etapas:**
+  1. Desviar das investidas e fazê-lo encalhar nas portas, porque ele é largo demais.
+  2. Trocar entre os amigos para abrir o pelo: o propulsor do Stark sopra, e a Florzinha segura.
+  3. Resistir aos ataques mais fortes sob o escudo da Vandinha, até a cena seguinte do roteiro.
+
+Quando ele aparece, o jogador também vê ou ouve como a comandante o trata. Assim o rival vai dando mais pena do que medo.
 
 ### Inimigos comuns 🔶
 
