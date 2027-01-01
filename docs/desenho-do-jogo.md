@@ -240,7 +240,7 @@ Durante o jogo aparecem só os corações, os biscoitos, o rosto do amigo atual 
 
 ## Direção visual e sonora
 
-O estilo é inspirado em *Mario + Rabbids Sparks of Hope*, a pedido do Caego: cores vivas, formas arredondadas, luz quente e expressões exageradas. Serve de referência de clima, sem copiar personagens, cenários ou símbolos. Os personagens partem de fotos da turma, que não entram neste repositório. Já dá para fixar o que cada lugar precisa comunicar:
+O estilo é inspirado em *Mario + Rabbids Sparks of Hope*, a pedido do Caego: cores vivas, formas arredondadas e expressões exageradas. Os personagens seguem um acabamento de desenho animado: cabeça grande, olhos enormes, contorno escuro e cor chapada com uma sombra só. A coleira da Paçoca é roxa, com medalha dourada. Serve de referência de clima, sem copiar personagens, cenários ou símbolos. Os personagens partem de fotos da turma, que não entram neste repositório. Já dá para fixar o que cada lugar precisa comunicar:
 
 | Lugar | Sensação | Som |
 |---|---|---|

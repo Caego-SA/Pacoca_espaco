@@ -1,20 +1,25 @@
-"""Modela a Paçoca em 3D (Blender, módulo bpy) a partir das marcas das fotos.
+"""Modela a Paçoca em 3D, em estilo desenho animado (Blender, módulo bpy).
 
-Uso: python3 modelar_pacoca.py <pasta_de_saida> [vista ...] [--rapido] [--glb]
+Uso: python3 modelar_pacoca.py <pasta_de_saida> [vista ...] [--rapido]
 Precisa de: pip install bpy scikit-image
 Eixos: x = lado, -y = frente, z = cima. Chão em z = 0.
+
+O estilo vem de três coisas, que também existem no Godot: cor chapada com uma
+sombra só, contorno escuro (casca invertida) e traços finos sobre a superfície.
 """
-import sys, math
+import sys, math, random
 import numpy as np
 import bpy
-from mathutils import Vector
+from mathutils import Vector, Matrix, Euler, noise
 from skimage.measure import marching_cubes
 
-# ---------- cores tiradas das fotos (sRGB) ----------
-CAR, CAR_ESC, CAR_CLARO = (222, 142, 66), (186, 104, 40), (248, 204, 146)
-MASCARA, GRISALHO, BRANCO = (66, 62, 67), (196, 188, 182), (246, 240, 230)
-ORELHA, PRETO = (104, 78, 76), (22, 19, 20)
-AZUL, AZUL_ESC, LARANJA, OURO, CINZA = (22, 122, 214), (28, 50, 128), (255, 122, 24), (214, 160, 52), (206, 214, 222)
+# ---------- cores (sRGB) ----------
+PELO, PELO_CLARO, BRANCO = (238, 180, 108), (250, 208, 148), (255, 248, 236)
+MASCARA, FOCINHO, TRACO = (104, 62, 44), (66, 38, 32), (50, 28, 22)
+ROSA, LINGUA, BOCA = (246, 158, 152), (250, 118, 132), (112, 30, 38)
+IRIS, PRETO = (122, 66, 28), (22, 14, 14)
+ROXO, OURO, OURO_ESC = (124, 54, 190), (255, 200, 36), (176, 108, 12)
+AZUL, AZUL_ESC, LARANJA, CINZA = (34, 138, 236), (30, 70, 168), (255, 132, 28), (236, 242, 250)
 
 
 def lin(c):
@@ -22,23 +27,20 @@ def lin(c):
     return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 
 
-# ---------- formas ----------
+# ---------- contas de forma ----------
 def smin(a, b, k):
     h = np.clip(.5 + .5 * (b - a) / k, 0, 1)
     return b + (a - b) * h - k * h * (1 - h)
 
 
-def smax(a, b, k):
-    return -smin(-a, -b, k)
+def smax(a, b, k): return -smin(-a, -b, k)
 
 
-def elip(p, c, r, rot=None):
+def elip(p, c, r, R=None):
     q = p - np.array(c)
-    if rot is not None:
-        q = q @ rot
+    if R is not None: q = q @ R
     r = np.array(r)
-    k0 = np.linalg.norm(q / r, axis=-1)
-    k1 = np.linalg.norm(q / r ** 2, axis=-1) + 1e-9
+    k0 = np.linalg.norm(q / r, axis=-1); k1 = np.linalg.norm(q / r ** 2, axis=-1) + 1e-9
     return k0 * (k0 - 1) / k1
 
 
@@ -48,114 +50,129 @@ def caps(p, a, b, ra, rb):
     return np.linalg.norm(p - a - t[..., None] * (b - a), axis=-1) - (ra + (rb - ra) * t)
 
 
-def rot(rx, ry, rz):
-    from mathutils import Euler
-    return np.array(Euler([math.radians(v) for v in (rx, ry, rz)]).to_matrix())
+def rot(*g): return np.array(Euler([math.radians(v) for v in g]).to_matrix())
 
 
 def passo(a, b, x):
-    t = np.clip((x - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
-OLHO, R_OLHO = np.array([.160, -.745, .885]), .092
-ORE_C = np.array([.205, -.50, 1.165])
-ORE_R = rot(-6, 13, 24)          # inclinada para fora e virada para a frente
+    t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 
 def sim(p):
     q = p.copy(); q[..., 0] = np.abs(q[..., 0]); return q
 
 
-def f_tronco(p):
-    d = caps(p, (0, -.24, .50), (0, .36, .50), .255, .21)
-    d = smin(d, elip(p, (0, -.32, .47), (.235, .18, .23)), .10)          # peito
-    d = smin(d, elip(p, (0, .42, .50), (.205, .19, .19)), .08)           # garupa
-    return smin(d, caps(p, (0, -.50, .76), (0, -.26, .58), .205, .245), .10)
+# ---------- poses: cada pata = (ombro, pata, direção da sola) ----------
+POSES = {
+    'parada': dict(
+        cabeca=(0, -.30, .955), giro=(0, 0, 0), tronco=((0, -.10, .44), (0, .27, .41)),
+        patas=[((.13, -.14, .36), (.155, -.18, .085), (0, 0, -1)), ((-.13, -.14, .36), (-.155, -.18, .085), (0, 0, -1)),
+               ((.12, .27, .34), (.155, .28, .085), (0, 0, -1)), ((-.12, .27, .34), (-.155, .28, .085), (0, 0, -1))]),
+    'correndo': dict(
+        cabeca=(0, -.34, .985), giro=(-4, 11, -8), tronco=((0, -.11, .50), (0, .29, .45)),
+        patas=[((.14, -.18, .43), (.20, -.50, .33), (.05, -.80, -.60)), ((-.14, -.18, .42), (-.19, -.40, .15), (-.05, -.55, -.83)),
+               ((.12, .30, .40), (.17, .60, .17), (0, .80, -.60)), ((-.12, .30, .42), (-.17, .68, .34), (0, .92, -.40))]),
+}
 
 
-def f_pernas(p):
-    q = sim(p)
-    d = caps(q, (.165, -.28, .42), (.18, -.30, .10), .105, .062)
-    d = smin(d, elip(q, (.18, -.335, .052), (.078, .095, .052)), .04)
-    t = elip(q, (.145, .40, .40), (.10, .155, .18))
-    t = smin(t, caps(q, (.165, .36, .30), (.175, .50, .20), .085, .052), .06)
-    t = smin(t, caps(q, (.175, .50, .20), (.178, .45, .07), .05, .048), .04)
-    t = smin(t, elip(q, (.18, .405, .048), (.07, .09, .048)), .04)
-    d = np.minimum(d, t)
-    for cy, s in ((-.405, 1.0), (.335, .9)):
-        for i, dx in enumerate((-.051, -.018, .018, .051)):
-            y = cy + (.016 if i in (0, 3) else 0)
-            d = smin(d, elip(q, (.18 + dx * s, y, .037), (.021, .036, .035)), .012)
-    return d
+class Pacoca:
+    def __init__(s, pose):
+        P = POSES[pose]; s.P = P
+        s.HC = np.array(P['cabeca'], float); s.HR = rot(*P['giro'])
+        s.MH = Matrix.Translation(Vector(s.HC)) @ Matrix(s.HR.tolist()).to_4x4()
+        s.ta, s.tb = (np.array(v, float) for v in P['tronco'])
+        s.pes = []
+        for o, c, n in P['patas']:
+            z = -np.array(n, float); z /= np.linalg.norm(z)                 # peito do pé
+            f = np.array([0, -1., 0]) if abs(z[1]) < .6 else np.array([0, 0, 1. if n[1] < 0 else -1.])
+            y = -(f - (f @ z) * z); y /= np.linalg.norm(y)
+            s.pes.append((np.array(o, float), np.array(c, float), np.stack([np.cross(y, z), y, z], 1)))
+
+    def loc(s, p): return (p - s.HC) @ s.HR
+
+    def tronco(s, p):
+        d = caps(p, s.ta, s.tb, .235, .215)
+        return smin(d, caps(p, s.ta + [0, -.02, .06], s.HC + [0, .06, -.15], .205, .19), .06)
+
+    def pernas(s, p):
+        d = None
+        for i, (o, c, R) in enumerate(s.pes):
+            e = caps(p, o, c, .115 if i < 2 else .125, .082)
+            e = smin(e, elip(p, c - R[:, 1] * .018, (.100, .118, .084), R), .03)
+            d = e if d is None else np.minimum(d, e)
+        return d
+
+    def cab(s, q_):                                                         # q_ em coordenadas da cabeça
+        q = sim(q_)
+        d = elip(q_, (0, .02, .05), (.405, .350, .360))
+        d = smin(d, elip(q, (.20, -.07, -.12), (.215, .225, .195)), .10)    # bochechas
+        d = smin(d, elip(q_, (0, -.27, -.07), (.20, .13, .125)), .07)
+        d = smin(d, elip(q, (.088, -.325, -.095), (.120, .100, .088)), .025)  # beiços
+        d = smin(d, elip(q_, (0, -.245, -.262), (.170, .135, .078)), .025)    # queixo
+        return d
+
+    def boca(s, q_):
+        """Boca aberta, desenhada de frente: reta em cima, redonda embaixo."""
+        x, z = np.abs(q_[..., 0]), q_[..., 2]
+        baixo = (np.sqrt((x / .172) ** 2 + ((z + .140) / .150) ** 2) - 1) * .15
+        return np.maximum(baixo, z - np.interp(x, [0, .03, .06, .09, .12, .18], [-.158, -.170, -.173, -.163, -.143, -.118]))
+
+    ORE_C, ORE_R = np.array([.275, .03, .425]), rot(-4, 19, 16)
+
+    def orelhas(s, q_):
+        q = sim(q_)
+        d = elip(q, s.ORE_C, (.150, .052, .262), s.ORE_R)
+        d = smin(d, elip(q, s.ORE_C + [-.02, .01, -.15], (.135, .075, .10), s.ORE_R), .06)
+        dentro = elip(q, s.ORE_C + s.ORE_R @ np.array([0, -.052, -.010]), (.114, .052, .216), s.ORE_R)
+        return smax(d, -dentro, .012), dentro
+
+    def rabo(s, p): return caps(p, s.tb + [0, .17, .11], s.tb + [0, .225, .165], .058, .050)
+
+    def corpo(s, p):
+        q = s.loc(p)
+        d = smin(s.tronco(p), s.pernas(p), .045)
+        d = smin(d, s.rabo(p), .02)
+        return smin(d, smin(s.cab(q), s.orelhas(q)[0], .022), .025)
+
+    def cor(s, v):
+        """Cor de fundo suave e camadas (cor, distância até a borda) de contorno nítido."""
+        q0 = s.loc(v); q = sim(q0); x, y, z = q.T
+        c = np.tile(lin(PELO), (len(v), 1))
+        def mix(cor, m): c[:] = c * (1 - m[:, None]) + lin(cor) * m[:, None]
+        cabeca = s.cab(q0) < .03
+        t = (v - s.ta) @ (s.tb - s.ta) / ((s.tb - s.ta) @ (s.tb - s.ta))
+        mix(PELO_CLARO, .8 * passo(.10, -.16, v[:, 2] - s.ta[2]) * (t > -1.2) * (s.tronco(v) < .01) * passo(.19, .10, np.abs(v[:, 0])))
+        mix(PELO_CLARO, .7 * cabeca * np.exp(-(((x - .27) / .11) ** 2 + ((z + .08) / .10) ** 2)) * (y < 0))
+        fora = lambda d, lim: np.maximum(d, np.maximum(s.cab(q0) - .04, (y - lim) * .6))
+        olho = (np.sqrt(((x - .206) / .126) ** 2 + ((z - .104) / .144) ** 2) - 1) * .13
+        m1 = np.sqrt((x / .262) ** 2 + ((z + .115) / .145) ** 2) - 1
+        m2 = np.sqrt((x / .120) ** 2 + (z / .105) ** 2) - 1
+        m3 = np.sqrt((x / .200) ** 2 + ((z + .250) / .096) ** 2) - 1
+        foc = smin(smin(m1, m2, .25), m3, .15) * .13
+        boca = np.maximum(s.boca(q0), (y + .12) * .6)
+        _, d = s.orelhas(q0)
+        return c, [(MASCARA, s.rabo(v) - .006), (BRANCO, np.maximum(elip(v, s.tb + [0, .20, -.035], (.100, .09, .100)), .05 - s.cab(q0))),
+                   (MASCARA, fora(olho, -.05)), (MASCARA, fora(foc, -.10)),
+                   (TRACO, boca - .006), (BOCA, boca), (ROSA, np.maximum(d - .005, .19 - z))]
 
 
-def f_cabeca(p):
-    q = sim(p)
-    d = elip(p, (0, -.56, .865), (.285, .235, .225))
-    d = smin(d, elip(q, (.15, -.57, .955), (.14, .17, .12)), .08)        # testa larga
-    d = smin(d, elip(q, (.17, -.65, .755), (.135, .135, .125)), .08)     # bochechas
-    d = smin(d, elip(p, (0, -.775, .775), (.150, .095, .09)), .05)
-    for sx in (1, -1):                                                   # beiços
-        d = smin(d, elip(p, (sx * .092, -.805, .712), (.110, .088, .098)), .012)
-    d = smin(d, elip(p, (0, -.785, .632), (.085, .075, .042)), .010)     # queixo
-    # dobra sobre o nariz
-    d = smin(d, caps(q, (0, -.83, .893), (.095, -.825, .845), .026, .026), .025)
-    d = smin(d, caps(q, (.095, -.825, .845), (.165, -.775, .745), .026, .018), .03)
-    # ruga vertical da testa
-    d = smax(d, -caps(p, (0, -.805, .955), (0, -.75, 1.06), .012, .006), .03)
-    # encaixe dos olhos
-    de = np.linalg.norm(q - OLHO, axis=-1)
-    d = smax(d, -(de - R_OLHO), .012)
-    # pálpebras: casca fina em volta do olho, aberta na frente
-    w = (q - OLHO) / R_OLHO
-    casca = np.abs(de - R_OLHO * 1.04) - .0085
-    cima = smax(casca, (.84 - (w[..., 2] - .10 * w[..., 0] + .15 * (w[..., 1] + 1))) * R_OLHO, .008)
-    baixo = smax(casca, (w[..., 2] + .78 - .25 * (w[..., 1] + 1)) * R_OLHO, .008)
-    return smin(smin(d, cima, .018), baixo, .018)
-
-
-def f_orelhas(p):
-    q = sim(p)
-    d = elip(q, ORE_C, (.108, .038, .188), ORE_R)
-    d = smin(d, elip(q, ORE_C + np.array([-.012, .01, -.12]), (.10, .06, .08), ORE_R), .05)
-    dentro = elip(q, ORE_C + ORE_R @ np.array([0, -.040, .002]), (.082, .044, .158), ORE_R)
-    return smax(d, -dentro, .012), dentro
-
-
-def f_corpo(p):
-    d = smin(f_tronco(p), f_pernas(p), .05)
-    d = smin(d, elip(p, (0, .615, .575), (.04, .055, .045)), .03)        # cotoco do rabo
-    d = smin(d, f_cabeca(p), .05)
-    return smin(d, f_orelhas(p)[0], .035)
-
-
-def f_colete(p):
-    d = f_tronco(p) - .020
-    q = sim(p)
-    d = smax(d, (p[..., 1] - .24 + .10 * (.5 - p[..., 2])), .02)
-    plano = (-(p[..., 1] + .41) * .80 + (p[..., 2] - .70) * .55)
-    d = smax(d, plano, .02)
-    return smax(d, -(f_tronco(p) - .002), .004)
+# ---------- malhas ----------
+def objeto(nome, me):
+    ob = bpy.data.objects.new(nome, me); bpy.context.collection.objects.link(ob); return ob
 
 
 def malha(f, lo, hi, h, nome):
     ax = [np.arange(l, u + h, h) for l, u in zip(lo, hi)]
     g = np.stack(np.meshgrid(*ax, indexing='ij'), -1)
-    v = np.concatenate([f(g[i:i + 24]) for i in range(0, g.shape[0], 24)])
-    vs, fs, _, _ = marching_cubes(v, 0, spacing=(h,) * 3)
-    vs = vs + np.array(lo)
-    me = bpy.data.meshes.new(nome)
-    me.from_pydata(vs.tolist(), [], fs[:, ::-1].tolist())
-    me.shade_smooth()
-    ob = bpy.data.objects.new(nome, me)
-    bpy.context.collection.objects.link(ob)
-    # normais coerentes para fora
-    e = 1e-3
-    n = np.array([p.normal for p in me.polygons][:400]); c = np.array([p.center for p in me.polygons][:400])
-    if np.mean(f(c + n * e) - f(c - n * e)) < 0:
-        me.flip_normals()
-    return ob, vs
+    v = np.concatenate([f(g[i:i + 16]) for i in range(0, g.shape[0], 16)])
+    vs, fs, _, _ = marching_cubes(v, 0, spacing=(h,) * 3); vs = vs + np.array(lo)
+    e = 2e-3
+    n = np.stack([f(vs + np.eye(3)[i] * e) - f(vs - np.eye(3)[i] * e) for i in range(3)], 1)
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
+    a, b, c = vs[fs[:, 0]], vs[fs[:, 1]], vs[fs[:, 2]]
+    if np.mean(np.einsum('ij,ij->i', np.cross(b - a, c - a), n[fs[:, 0]])) < 0: fs = fs[:, ::-1]
+    me = bpy.data.meshes.new(nome); me.from_pydata(vs.tolist(), [], fs.tolist()); me.shade_smooth()
+    me.normals_split_custom_set_from_vertices(n.tolist())
+    return objeto(nome, me), vs
 
 
 def pintar(ob, cor):
@@ -163,304 +180,315 @@ def pintar(ob, cor):
     a.data.foreach_set('color', np.c_[cor, np.ones(len(cor))].astype(np.float32).ravel())
 
 
-def ruido(v, esc, sem=0):
-    from mathutils import noise
-    o = Vector((sem * 7.3, sem * 3.1, 0))
-    return np.array([noise.noise(Vector(x) * esc + o) for x in v.tolist()])
+def camadas(ob, lista):
+    """Guarda a distância até a borda em cada ponto; o material corta a borda nítida."""
+    for i, (cor, d) in enumerate(lista):
+        a = ob.data.attributes.new(f'c{i}', 'FLOAT', 'POINT'); a.data.foreach_set('value', d.astype(np.float32))
+    return tuple((f'c{i}', cor) for i, (cor, _) in enumerate(lista))
 
 
-def cor_pelo(v):
-    q = sim(v); x, y, z = q.T
-    c = np.tile(lin(CAR), (len(v), 1))
-    def mix(cor, m): c[:] = c * (1 - m[:, None]) + lin(cor) * m[:, None]
-    corpo = passo(-.46, -.30, y)
-    # dorso mais escuro, com salpicos claros como na foto
-    mix(CAR_ESC, .75 * corpo * passo(.48, .70, z))
-    mix(CAR_CLARO, .55 * corpo * passo(.50, .66, z) * passo(.12, .34, ruido(v * [1, .6, 1], 34)))
-    mix(CAR_CLARO, .75 * corpo * passo(.42, .27, z) * passo(.17, .05, x))  # barriga
-    mix(CAR_CLARO, .65 * passo(-.33, -.45, y) * passo(.66, .50, z) * passo(.18, .04, x) * passo(.25, .32, z))
-    mix(CAR_CLARO, .60 * np.exp(-((y + .33) - .5 * (z - .62)) ** 2 / .0009) * passo(.46, .58, z) * passo(.06, .13, x))  # dobra do pescoço
-    mix((150, 88, 44), .55 * passo(.20, .05, z))                          # patas mais escuras
-    branco = np.exp(-(((x) / .075) ** 2 + ((y - .62) / .07) ** 2 + ((z - .46) / .105) ** 2) ** 2)
-    mix(BRANCO, np.clip(1.25 * branco, 0, 1))                             # mancha branca atrás
-    cab = passo(-.44, -.52, y)
-    mix(CAR_CLARO, .55 * cab * np.exp(-(((x - .20) / .10) ** 2 + ((z - .77) / .09) ** 2)))
-    mix(CAR_ESC, .55 * cab * np.exp(-((x / .05) ** 2 + ((z - .96) / .07) ** 2)))
-    # sobrancelhas claras
-    so = np.exp(-(((x - .125) / .040) ** 2 + ((z - 1.012) / .024) ** 2)) * passo(-.64, -.70, y)
-    mix((244, 226, 200), .85 * so)
-    # focinho: laterais grisalhas e máscara escura no centro
-    foc = passo(-.765, -.815, y)
-    mix(GRISALHO, .85 * foc * passo(.84, .78, z) * passo(.07, .125, x + .15 * (.72 - z)))
-    m = foc * passo(.165, .085, x + .05 * ruido(v, 22, 2)) * passo(.895, .855, z + .25 * x)
-    mix(MASCARA, .95 * m)
-    mix(GRISALHO, .55 * passo(-.79, -.82, y) * passo(.675, .655, z) * passo(.07, .03, x))  # queixo
-    beico = np.abs(z - (.630 + 1.0 * np.maximum(x - .08, 0) ** 1.5)) < .010
-    mix(PRETO, .9 * beico * passo(-.73, -.77, y) * (x < .155))
-    # contorno preto dos olhos
-    do = np.linalg.norm(q - OLHO, axis=1)
-    wz = ((q - OLHO) / R_OLHO)
-    perto = passo(R_OLHO + .017, R_OLHO + .011, do)
-    aberto = wz[:, 2] - .10 * wz[:, 0] + .15 * (wz[:, 1] + 1)
-    mix(PRETO, perto * np.maximum(passo(1.04, .94, aberto), passo(-.5, -.7, wz[:, 2])))
-    mix(MASCARA, .30 * passo(R_OLHO + .045, R_OLHO + .02, do))
-    # orelhas
-    _, d = f_orelhas(v)
-    na_or = passo(.96, 1.05, z)
-    mix(ORELHA, na_or * passo(.010, .001, d))
-    l = (q - ORE_C) @ ORE_R
-    mix(CAR_CLARO, .55 * na_or * passo(.006, .001, d) * passo(.020, .060, np.abs(l[:, 0])) * passo(.10, -.06, l[:, 2]))
-    borda = np.sqrt((l[:, 0] / .108) ** 2 + (l[:, 2] / .185) ** 2)
-    mix((70, 48, 40), .75 * na_or * passo(.80, .97, borda))
-    return c * (1 + .06 * ruido(v, 90, 5))[:, None]
+LUZ = Vector((-.55, -.60, .85)).normalized()
+_mats = {}
 
 
-def mat(nome, cor=None, rug=.6, metal=0., vidro=False, emis=0, coat=0., pelo=False):
-    m = bpy.data.materials.new(nome); m.use_nodes = True
-    b = m.node_tree.nodes['Principled BSDF']
+def toon(cor=None, brilho=0., chapado=False, sombra=(.80, .62, .60), cam=()):
+    """Cor chapada com uma única sombra de borda nítida e, se pedido, um brilho."""
+    k = (cor, brilho, chapado, sombra, cam)
+    if k in _mats: return _mats[k]
+    m = bpy.data.materials.new('Toon'); m.use_nodes = True; t = m.node_tree; N = t.nodes; L = t.links; N.clear()
+    sai, em = N.new('ShaderNodeOutputMaterial'), N.new('ShaderNodeEmission'); L.new(em.outputs[0], sai.inputs[0])
     if cor is None:
-        a = m.node_tree.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Cor'
-        m.node_tree.links.new(a.outputs[0], b.inputs['Base Color'])
+        base = N.new('ShaderNodeVertexColor'); base.layer_name = 'Cor'
     else:
-        b.inputs['Base Color'].default_value = (*lin(cor), 1)
-    b.inputs['Roughness'].default_value = rug
-    b.inputs['Metallic'].default_value = metal
-    b.inputs['Coat Weight'].default_value = coat
-    if pelo:
-        b.inputs['Sheen Weight'].default_value = .35
-        b.inputs['Sheen Tint'].default_value = (1, .85, .65, 1)
-        b.inputs['Sheen Roughness'].default_value = .4
-    if emis:
-        b.inputs['Emission Color'].default_value = (*lin(cor), 1); b.inputs['Emission Strength'].default_value = emis
-    if vidro:
-        b.inputs['Alpha'].default_value = .10; b.inputs['Roughness'].default_value = .03
-    return m
+        base = N.new('ShaderNodeRGB'); base.outputs[0].default_value = (*lin(cor), 1)
+    for nome, cc in cam:
+        at, mr, mx = N.new('ShaderNodeAttribute'), N.new('ShaderNodeMapRange'), N.new('ShaderNodeMix')
+        at.attribute_name = nome; mr.inputs['From Min'].default_value = .0008; mr.inputs['From Max'].default_value = -.0008
+        mx.data_type = 'RGBA'; mx.inputs[7].default_value = (*lin(cc), 1)
+        L.new(at.outputs['Fac'], mr.inputs['Value']); L.new(mr.outputs[0], mx.inputs[0]); L.new(base.outputs[0] if base else fio, mx.inputs[6])
+        fio = mx.outputs[2]; base = None
+    if base: fio = base.outputs[0]
+    if chapado:
+        L.new(fio, em.inputs[0]); _mats[k] = m; return m
+    geo, dot = N.new('ShaderNodeNewGeometry'), N.new('ShaderNodeVectorMath'); dot.operation = 'DOT_PRODUCT'
+    L.new(geo.outputs['Normal'], dot.inputs[0]); dot.inputs[1].default_value = LUZ
+    def degrau(ent, a, b):
+        r = N.new('ShaderNodeMapRange'); r.interpolation_type = 'SMOOTHSTEP'
+        r.inputs['From Min'].default_value = a; r.inputs['From Max'].default_value = b; L.new(ent, r.inputs['Value']); return r.outputs[0]
+    ao = N.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value = .16; ao.samples = 8
+    mn = N.new('ShaderNodeMath'); mn.operation = 'MINIMUM'
+    L.new(degrau(dot.outputs['Value'], -.14, -.04), mn.inputs[0]); L.new(degrau(ao.outputs['AO'], .38, .62), mn.inputs[1])
+    tom = N.new('ShaderNodeMix'); tom.data_type = 'RGBA'; L.new(mn.outputs[0], tom.inputs[0])
+    tom.inputs[6].default_value = (*sombra, 1); tom.inputs[7].default_value = (1, 1, 1, 1)
+    mul = N.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs[0].default_value = 1
+    L.new(fio, mul.inputs[6]); L.new(tom.outputs[2], mul.inputs[7]); fim = mul.outputs[2]
+    if brilho:
+        g = N.new('ShaderNodeMix'); g.data_type = 'RGBA'; g.inputs[7].default_value = (1, 1, 1, 1)
+        q = N.new('ShaderNodeMath'); q.operation = 'MULTIPLY'; q.inputs[1].default_value = brilho
+        L.new(degrau(dot.outputs['Value'], .93, .96), q.inputs[0]); L.new(q.outputs[0], g.inputs[0]); L.new(fim, g.inputs[6]); fim = g.outputs[2]
+    L.new(fim, em.inputs[0]); _mats[k] = m; return m
 
 
-def esfera(nome, c, r, m, seg=48, rotacao=None):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=seg // 2, location=c)
-    o = bpy.context.object; o.name = nome; o.scale = r if hasattr(r, '__len__') else (r,) * 3
-    if rotacao: o.rotation_euler = rotacao
-    bpy.ops.object.shade_smooth(); o.data.materials.append(m); return o
+def mat_contorno(cor=TRACO):
+    k = ('contorno', cor)
+    if k in _mats: return _mats[k]
+    m = bpy.data.materials.new('Contorno'); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links; N.clear()
+    s, g, x = N.new('ShaderNodeOutputMaterial'), N.new('ShaderNodeNewGeometry'), N.new('ShaderNodeMixShader')
+    a, b = N.new('ShaderNodeBsdfTransparent'), N.new('ShaderNodeEmission'); b.inputs[0].default_value = (*lin(cor), 1)
+    L.new(g.outputs['Backfacing'], x.inputs[0]); L.new(a.outputs[0], x.inputs[1]); L.new(b.outputs[0], x.inputs[2]); L.new(x.outputs[0], s.inputs[0])
+    _mats[k] = m; return m
 
 
-def olhar(o, d, eixo='-Y'):
-    o.rotation_euler = Vector(d).to_track_quat(eixo, 'Y' if eixo == 'Z' else 'Z').to_euler()
+def contornar(o, esp, cor=TRACO):
+    """Casca invertida: cópia um pouco maior, visível só por trás."""
+    bpy.context.view_layer.update()
+    av = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = bpy.data.meshes.new_from_object(av)
+    me.transform(o.matrix_world)
+    n = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('normal', n)
+    c = np.zeros_like(n); me.vertices.foreach_get('co', c); me.vertices.foreach_set('co', c + n * esp)
+    me.materials.clear(); me.materials.append(mat_contorno(cor)); k = objeto(o.name + '_contorno', me); k.visible_shadow = False
+    k.visible_diffuse = False
+    return k
 
 
-def toro(nome, c, normal, R, r, m, esc=(1, 1, 1)):
-    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, major_segments=96, minor_segments=20, location=c)
-    o = bpy.context.object; o.name = nome; o.scale = esc; olhar(o, normal, 'Z')
-    bpy.ops.object.shade_smooth(); o.data.materials.append(m); return o
+def esfera(c, r, m, seg=48, M=None, nome='esfera'):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=seg // 2, location=(0, 0, 0))
+    o = bpy.context.object; o.name = nome; bpy.ops.object.shade_smooth(); o.data.materials.append(m)
+    r = r if hasattr(r, '__len__') else (r,) * 3
+    o.data.transform(Matrix.Diagonal((*r, 1)))
+    o.matrix_world = (M or Matrix()) @ Matrix.Translation(Vector(c)); return o
 
 
-def cilindro(nome, c, normal, r, h, m, chanfro=.006, v=64):
-    bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=h, vertices=v, location=c)
-    o = bpy.context.object; o.name = nome; olhar(o, normal, 'Z')
-    b = o.modifiers.new('b', 'BEVEL'); b.width = chanfro; b.segments = 3
-    bpy.ops.object.shade_smooth(); o.data.materials.append(m); return o
+def cilindro(c, n, r, h, m, ch=.006, seg=64, M=None):
+    bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=h, vertices=seg, location=(0, 0, 0)); o = bpy.context.object
+    b = o.modifiers.new('b', 'BEVEL'); b.width = ch; b.segments = 4; bpy.ops.object.shade_smooth(); o.data.materials.append(m)
+    o.matrix_world = (M or Matrix()) @ Matrix.Translation(Vector(c)) @ Vector(n).to_track_quat('Z', 'Y').to_matrix().to_4x4(); return o
 
 
-def construir(h):
-    partes = {'corpo': [], 'traje': [], 'capacete': []}
-    corpo, v = malha(f_corpo, (-.42, -.95, -.02), (.42, .70, 1.42), h, 'Pacoca_corpo')
-    pintar(corpo, cor_pelo(v)); corpo.data.materials.append(mat('Pelo', rug=.75, pelo=True))
-    partes['corpo'].append(corpo)
-    preto = mat('Nariz', (34, 31, 35), .32, coat=.3)
-    esclera, iris = mat('Esclera', (238, 232, 226), .15, coat=1), mat('Iris', (84, 44, 22), .12, coat=1)
-    pupila, brilho = mat('Pupila', (6, 5, 6), .05, coat=1), mat('Brilho', (255, 255, 255), .2, emis=1.5)
-    unha = mat('Unha', (26, 22, 22), .3)
-    for s in (1, -1):
-        c = OLHO * [s, 1, 1]
-        d = Vector((s * .20, -1, .06)).normalized()
-        partes['corpo'].append(esfera(f'Olho_{s}', c, R_OLHO * .97, esclera))
-        partes['corpo'].append(esfera(f'Iris_{s}', Vector(c) + d * R_OLHO * .085, R_OLHO * .93, iris))
-        partes['corpo'].append(esfera(f'Pupila_{s}', Vector(c) + d * R_OLHO * .33, R_OLHO * .72, pupila))
-        b = Vector(c) + (d + Vector((-.28, 0, .30))).normalized() * R_OLHO * .98
-        partes['corpo'].append(esfera(f'Brilho_{s}', b, R_OLHO * .19, brilho, 24))
-        b2 = Vector(c) + (d + Vector((.26, 0, -.30))).normalized() * R_OLHO * .99
-        partes['corpo'].append(esfera(f'Brilho2_{s}', b2, R_OLHO * .085, brilho, 24))
-        for cy, e in ((-.437, 1.), (.305, .9)):
-            for i, dx in enumerate((-.051, -.018, .018, .051)):
-                y = cy + (.016 if i in (0, 3) else 0)
-                partes['corpo'].append(esfera(f'Unha_{s}_{cy}_{i}', (s * (.18 + dx * e), y, .026), (.008, .019, .011), unha, 16, (.45, 0, 0)))
-    # nariz largo, com narinas
-    nz = lambda p: smax(smin(elip(p, (0, -.870, .826), (.076, .042, .048)), elip(sim(p), (.046, -.866, .814), (.036, .036, .033)), .02),
-                        -caps(sim(p), (.032, -.918, .818), (.058, -.895, .806), .0145, .009), .008)
-    o, _ = malha(nz, (-.1, -.95, .74), (.1, -.79, .90), h / 2, 'Nariz'); o.data.materials.append(preto); partes['corpo'].append(o)
-
-    # ---------- coleira e medalha ----------
-    couro, ouro = mat('Coleira', (196, 48, 44), .5), mat('Medalha', OURO, .28, 1.)
-    n = Vector((0, -.80, .55)).normalized()
-    partes['corpo'].append(toro('Coleira', (0, -.405, .655), n, .250, .022, couro, (1, .98, 1)))
-    mc, md = Vector((0, -.596, .490)), Vector((0, -1, .18)).normalized()
-    partes['corpo'].append(cilindro('Medalha', mc, md, .050, .014, ouro))
-    partes['corpo'].append(toro('Medalha_aro', mc + md * .007, md, .041, .004, ouro))
-    partes['corpo'].append(toro('Medalha_argola', mc + Vector((0, .002, .060)), (1, 0, 0), .014, .004, ouro))
-    # patinha gravada
-    esc = mat('Medalha_gravura', (120, 78, 20), .4, .8)
-    u = Vector((0, .18, 1)).normalized()
-    for dx, dz, r in ((0, -.009, .014), (-.019, .008, .0065), (-.007, .018, .007), (.007, .018, .007), (.019, .008, .0065)):
-        partes['corpo'].append(esfera('Gravura', mc + md * .007 + Vector((dx, 0, 0)) + u * dz, (r, .003, r), esc, 20))
-
-    # ---------- traje ----------
-    col, v = malha(f_colete, (-.32, -.62, .18), (.32, .36, .90), h, 'Colete')
-    c = np.tile(lin(AZUL), (len(v), 1))
-    frente = -(v[:, 1] + .41) * .80 + (v[:, 2] - .70) * .55
-    tras = v[:, 1] - .24 + .10 * (.5 - v[:, 2])
-    def por(cor, m): c[:] = c * (1 - m[:, None]) + lin(cor) * m[:, None]
-    e = h * .8
-    por(AZUL_ESC, passo(.36 + e, .36 - e, v[:, 2]))
-    por(CINZA, np.maximum(passo(-.074 - e, -.074 + e, frente), passo(-.070 - e, -.070 + e, tras)))
-    por(LARANJA, np.maximum(passo(-.052 - e, -.052 + e, frente), passo(-.048 - e, -.048 + e, tras)))
-    pintar(col, c); col.data.materials.append(mat('Tecido', rug=.55)); partes['traje'].append(col)
-    cz, ae, la = mat('Metal_claro', CINZA, .35, .3), mat('Plastico_escuro', AZUL_ESC, .4), mat('Laranja', LARANJA, .45)
-    luz = mat('Luz', (120, 226, 255), .3, emis=2.5)
-    bpy.ops.mesh.primitive_cube_add(location=(0, .02, .785)); k = bpy.context.object
-    k.scale = (.120, .150, .075); k.name = 'Mochila'; b = k.modifiers.new('b', 'BEVEL'); b.width = .035; b.segments = 6
-    bpy.ops.object.shade_smooth(); k.data.materials.append(cz); partes['traje'].append(k)
-    partes['traje'].append(cilindro('Mochila_luz', (0, -.02, .862), (0, 0, 1), .034, .012, luz))
-    for s in (1, -1):
-        partes['traje'].append(esfera('Propulsor', (s * .155, .05, .785), (.066, .160, .066), la))
-        partes['traje'].append(cilindro('Bocal', (s * .155, .205, .785), (0, 1, 0), .050, .07, ae))
-        # distintivo com a estrela da patrulha
-        p0 = np.array([s * .5, -.09, .53])
-        for _ in range(60):
-            p0[0] -= s * float(f_tronco(p0[None])[0] - .020)
-        nn = Vector((s, 0, .10)).normalized()
-        partes['traje'].append(cilindro('Distintivo', p0, nn, .080, .014, cz))
-        bm = bpy.data.meshes.new('Estrela'); pts = []
-        for zc in (0, .006):
-            for i in range(10):
-                r, a = (.062 if i % 2 == 0 else .028), math.pi / 2 + i * math.pi / 5
-                pts.append((r * math.cos(a), r * math.sin(a), zc))
-        bm.from_pydata(pts, [], [tuple(range(9, -1, -1)), tuple(range(10, 20))] + [(i, (i + 1) % 10, 10 + (i + 1) % 10, 10 + i) for i in range(10)])
-        e = bpy.data.objects.new('Estrela', bm); bpy.context.collection.objects.link(e)
-        e.location = Vector(p0) + nn * .006; olhar(e, nn, 'Z'); e.rotation_euler = nn.to_track_quat('Z', 'Y').to_euler()
-        e.data.materials.append(la); partes['traje'].append(e)
-        # braceletes nas patas
-        for (cx, cy, cz_), R, d0 in (((.180, -.298, .155), .083, (0, .05, 1)), ((.177, .472, .135), .066, (0, .30, 1))):
-            b = cilindro('Bracelete', (s * cx, cy, cz_), d0, R, .070, mat('Bracelete', AZUL, .4, coat=.4), .018)
-            f = cilindro('Bracelete_faixa', (s * cx, cy, cz_), d0, R + .005, .020, la, .006)
-            partes['traje'] += [b, f]
-    # capacete
-    cap = esfera('Capacete_vidro', (0, -.60, .985), (.455, .455, .455), mat('Vidro', (190, 230, 255), .03, vidro=True), 96)
-    partes['capacete'] += [cap]
-    return partes
+def tubo(pts, r, cor, M=None, ponta=True, m=None):
+    cu = bpy.data.curves.new('traco', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = r; cu.bevel_resolution = 5; cu.use_fill_caps = True
+    sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1)
+    for i, (p, c) in enumerate(zip(sp.points, pts)):
+        p.co = (*c, 1); p.radius = (.25 + .75 * max(0., math.sin(math.pi * i / (len(pts) - 1))) ** .6) if ponta else 1
+    o = objeto('traco', cu); cu.materials.append(m or toon(cor, chapado=True)); o.matrix_world = M or Matrix(); return o
 
 
-def cena(amostras, px):
-    s = bpy.context.scene
-    s.render.engine = 'CYCLES'; s.cycles.samples = amostras; s.cycles.use_denoising = True
-    s.render.resolution_x, s.render.resolution_y = px; s.render.image_settings.file_format = 'PNG'
-    s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = -.45
-    w = bpy.data.worlds.new('W'); s.world = w; w.use_nodes = True
-    w.node_tree.nodes['Background'].inputs[0].default_value = (*lin((168, 160, 236)), 1)
-    w.node_tree.nodes['Background'].inputs[1].default_value = .8
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=128, ring_count=64, radius=60, location=(0, 0, 60)); ch = bpy.context.object; ch.name = 'Chao'
-    bpy.ops.object.shade_smooth(); ch.data.materials.append(mat('Chao', (126, 104, 206), .9)); ch.visible_shadow = False
-    for p in ('visible_diffuse', 'visible_glossy', 'visible_transmission'): setattr(ch, p, False)
-    def area(loc, e, t, cor):
-        l = bpy.data.lights.new('l', 'AREA'); l.energy = e; l.size = t; l.color = cor
-        o = bpy.data.objects.new('l', l); bpy.context.collection.objects.link(o); o.location = loc
-        o.rotation_euler = (Vector((0, -.2, .6)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
-    area((-2.2, -3, 3.2), 330, 2.2, (1, .95, .88)); area((3, -2, 1.6), 130, 2.5, (.75, .86, 1)); area((1.2, 3, 2.8), 260, 1.5, (1, .86, .7))
+def na_superficie(f, xz, folga=.0):
+    """Projeta pontos (x, z) da frente da cabeça até encostar na superfície."""
+    p = np.array([[x, -.75, z] for x, z in xz], float)
+    for _ in range(200): p[:, 1] += np.clip(f(p), 0, .02) * .7
+    p[:, 1] -= folga; return p
 
 
-def quintal():
-    """Pequena cena para testar o estilo: o jardim que volta a crescer torto."""
-    import random
-    random.seed(7)
-    fora = [o for o in bpy.data.objects if o.name.startswith('Chao')]
-    for o in fora: bpy.data.objects.remove(o)
-    w = bpy.context.scene.world.node_tree; bg = w.nodes['Background']
-    g = w.nodes.new('ShaderNodeTexCoord'); sp = w.nodes.new('ShaderNodeSeparateXYZ'); rp = w.nodes.new('ShaderNodeValToRGB')
-    w.links.new(g.outputs['Generated'], sp.inputs[0]); w.links.new(sp.outputs[2], rp.inputs[0]); w.links.new(rp.outputs[0], bg.inputs[0])
-    rp.color_ramp.elements[0].position = .0; rp.color_ramp.elements[0].color = (*lin((255, 176, 150)), 1)
-    rp.color_ramp.elements[1].position = .42; rp.color_ramp.elements[1].color = (*lin((70, 52, 170)), 1)
-    e = rp.color_ramp.elements.new(.14); e.color = (*lin((226, 120, 196)), 1)
-    bg.inputs[1].default_value = 1.05
-    M = lambda n, c, r=.6, **k: mat(n, c, r, **k)
-    grama, grama2, caule = M('Grama', (96, 190, 62), .8), M('Grama2', (58, 150, 66), .8), M('Caule', (72, 168, 72))
-    petala = [M('P1', (255, 250, 240)), M('P2', (255, 120, 170)), M('P3', (255, 196, 60)), M('P4', (150, 110, 240))]
-    miolo, terra, pedra = M('Miolo', (255, 190, 30)), M('Terra', (150, 92, 62), .9), M('Pedra', (170, 150, 210), .7)
-    esfera('Planeta', (0, .05, -9.0), 9.0, grama, 192)
-    z = lambda x, y: -9.0 + math.sqrt(9.0 ** 2 - x * x - (y - .05) ** 2)
-    for x, y, r in ((-1.9, 3.2, .9), (2.3, 4.2, 1.2), (.3, 6.0, 1.5), (-4.2, 5.0, 1.4), (4.9, 3.6, 1.0)):
-        esfera('Moita', (x, y, z(x, y) + .1), (r, r, r * .62), grama2)
-    def flor(x, y, alt, R, m, inc):
-        b = Vector((x, y, z(x, y))); t = b + Vector((inc * alt, 0, alt))
-        cu = bpy.data.curves.new('c', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = R * .09; cu.bevel_resolution = 6
-        sp_ = cu.splines.new('BEZIER'); sp_.bezier_points.add(1)
-        for p, co, hd in zip(sp_.bezier_points, (b, t), ((0, 0, alt * .5), (inc * alt * .6, 0, alt * .3))):
-            p.co = co; p.handle_left = co - Vector(hd); p.handle_right = co + Vector(hd)
-        o = bpy.data.objects.new('caule', cu); bpy.context.collection.objects.link(o); cu.materials.append(caule)
-        n = Vector((inc * .5 - x * .05, -1, .38)).normalized(); qd = n.to_track_quat('Z', 'Y')
-        for i in range(11):
-            a = i * 2 * math.pi / 11
-            pe = esfera('petala', t + qd @ Vector((math.cos(a) * R * .68, math.sin(a) * R * .68, 0)), (R * .44, R * .19, R * .07), m, 24)
-            from mathutils import Matrix
-            pe.rotation_euler = (qd.to_matrix() @ Matrix.Rotation(a, 3, 'Z')).to_euler()
-        mi = esfera('miolo', t + n * R * .05, (R * .36, R * .36, R * .2), miolo, 32); mi.rotation_euler = qd.to_euler()
-        for l in (-1, 1):
-            f = esfera('folha', b.lerp(t, .35) + Vector((l * R * .42, 0, 0)), (R * .42, R * .16, R * .06), caule, 24); f.rotation_euler = (0, -l * .5, l * .3)
-    flor(-1.55, 1.7, 2.1, .78, petala[0], -.10); flor(1.75, 2.3, 1.75, .66, petala[1], .14)
-    flor(3.0, 3.4, 2.9, .85, petala[2], .08); flor(-3.3, 3.3, 2.5, .80, petala[3], -.06); flor(.35, 4.6, 2.5, .7, petala[1], .1)
-    for x, y, a in ((1.25, .9, .30), (-1.25, .5, .24), (-2.3, 1.3, .34), (2.35, 1.0, .26)):   # cogumelos
-        zz = z(x, y); cilindro('pe', (x, y, zz + a * .4), (0, 0, 1), a * .28, a * .9, petala[0], a * .1)
-        esfera('chapeu', (x, y, zz + a * .85), (a * .75, a * .75, a * .5), petala[1 if a > .25 else 3], 48)
-    for i in range(170):                                                                     # tufos
-        x, y = random.uniform(-3.4, 3.4), random.uniform(-2.2, 3.5)
-        if abs(x) < .5 and -1.2 < y < 1.0: continue
-        h_ = random.uniform(.05, .10)
-        bpy.ops.mesh.primitive_cone_add(radius1=h_ * .42, depth=h_, vertices=10, location=(x, y, z(x, y) + h_ * .4)); o = bpy.context.object
-        o.rotation_euler = (random.uniform(-.4, .4), random.uniform(-.4, .4), 0); bpy.ops.object.shade_smooth(); o.data.materials.append(random.choice((grama, grama2, caule)))
-    pl = esfera('Lua', (-6.5, 26, 9.6), 2.3, M('Lua', (255, 150, 110), .8), 96); pl.visible_shadow = False
-    toro('Anel', (-6.5, 26, 9.6), (.35, -.35, 1), 3.5, .16, M('Anel', (255, 226, 160), .6, emis=.3), (1, 1, .25))
-    br = M('Estrelinha', (255, 250, 230), .5, emis=4)
-    for i in range(70): esfera('e', (random.uniform(-17, 17), 30, random.uniform(5, 17)), random.uniform(.02, .07), br, 8)
-    for x, y, zz in ((-.95, -.35, .55), (-.62, -.9, .30), (.95, -.25, .75), (.72, .3, 1.15)):  # biscoitos estelares
-        biscoito((x, y, zz), M('Biscoito', (255, 190, 70), .35, coat=.5))
+def arco(a, b, c, n=28):
+    t = np.linspace(0, 1, n)[:, None]; a, b, c = map(np.array, (a, b, c)); return (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c
 
 
-def biscoito(c, m):
-    bpy.ops.mesh.primitive_circle_add(vertices=10, radius=1, fill_type='NGON', location=c); o = bpy.context.object
-    for i, v in enumerate(o.data.vertices):
-        v.co = v.co.normalized() * (.105 if i % 2 == 0 else .062)
-    o.rotation_euler = (math.pi / 2, 0, .35)
-    a = o.modifiers.new('s', 'SOLIDIFY'); a.thickness = .05; a.offset = 0
-    b = o.modifiers.new('b', 'BEVEL'); b.width = .02; b.segments = 5
+def faixa(P, c, n, R, alt, esp, m, achat=1.0):
+    """Coleira em forma de fita."""
+    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=1, major_segments=128, minor_segments=24)
+    o = bpy.context.object
+    for v in o.data.vertices:
+        r = math.hypot(v.co.x, v.co.y); u = Vector((v.co.x / r, v.co.y / r, 0)); k = r - R
+        q = u * (R + k * esp) + Vector((0, 0, v.co.z * alt)); q.y *= achat; v.co = q
     bpy.ops.object.shade_smooth(); o.data.materials.append(m)
+    o.matrix_world = Matrix.Translation(Vector(c)) @ Vector(n).to_track_quat('Z', 'Y').to_matrix().to_4x4(); return o
 
 
-VISTAS = {  # posição da câmera, alvo, lente, traje, capacete
-    'frente': ((0, -5.2, .95), (0, 0, .70), 85, 0, 0), 'lado': ((-5.4, -.08, .85), (0, -.08, .70), 85, 0, 0),
-    'tras': ((2.2, 4.6, 1.5), (0, 0, .68), 85, 0, 0), 'rosto': ((-.95, -3.3, 1.25), (0, -.6, .92), 95, 0, 0),
-    'heroi': ((-2.7, -4.3, 1.15), (0, -.1, .70), 85, 1, 0), 'traje_lado': ((-5.4, -.08, .95), (0, -.08, .72), 85, 1, 0),
-    'capacete': ((-2.7, -4.3, 1.15), (0, -.12, .75), 78, 1, 1),
-    'quintal': ((-1.75, -4.3, .78), (.12, 0, .86), 62, 1, 0),
+def patinha(M, r, m, prof):
+    """Desenho de pata no plano XY local."""
+    L = [esfera((0, -.30 * r, 0), (.40 * r, .32 * r, prof), m, 32, M)]
+    for x, y, k in ((-.52, .12, .17), (-.19, .42, .19), (.19, .42, .19), (.52, .12, .17)):
+        L.append(esfera((x * r, y * r, 0), (k * r, k * 1.25 * r, prof), m, 24, M))
+    return L
+
+
+def construir(pose, h, traje):
+    P = Pacoca(pose); objs = []; fino, grosso = .006, .0125
+    corpo, v = malha(P.corpo, (-.60, -.80, -.02), (.60, .86, 1.90), h, 'Pacoca_corpo')
+    c, cm = P.cor(v); pintar(corpo, c); corpo.data.materials.append(toon(cam=camadas(corpo, cm))); contornar(corpo, grosso)
+    H = P.MH
+    for s in (1, -1):
+        # olho: uma peça só, com íris, pupila e brilhos pintados
+        E = H @ Matrix.Translation((s * .198, -.268, .092)) @ Euler((math.radians(-5), 0, math.radians(s * 24))).to_matrix().to_4x4()
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=7, radius=1); o = bpy.context.object; bpy.ops.object.shade_smooth()
+        o.data.transform(Matrix.Diagonal((.112, .070, .128, 1)))
+        w = np.zeros(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', w); w = w.reshape(-1, 3).astype(float)
+        c = np.tile(lin((255, 255, 255)), (len(w), 1)); ex, ez = w[:, 0] + s * .016, w[:, 2] - .004
+        def disco(cor, x, z, r, a=1.12, e=.0015):
+            m = passo(e, -e, (np.sqrt((ex - x) ** 2 + ((ez - z) / a) ** 2) - r)) * (w[:, 1] < 0); c[:] = c * (1 - m[:, None]) + lin(cor) * m[:, None]
+        disco(IRIS, 0, 0, .097, 1.17); disco(PRETO, 0, .010, .079, 1.17)
+        disco((196, 120, 54), 0, -.084, .026, .45)
+        disco((255, 255, 255), -.028, .048, .027, 1.1); disco((255, 255, 255), 0.030, -.036, .012, 1)
+        pintar(o, c); o.data.materials.append(toon(None, chapado=True)); o.matrix_world = E; contornar(o, .008)
+        # pálpebra de cima, mais grossa
+        tubo([(.110 * math.cos(t), -.070 * .42 - .012, .126 * math.sin(t)) for t in np.linspace(.30, math.pi - .30, 30)], .0115, TRACO, E)
+        # sobrancelha curtinha
+        tubo(na_superficie(P.cab, arco((s * .125, .262), (s * .175, .305), (s * .232, .272)), .002), .0155, TRACO, H)
+        # sorriso que sobe pela bochecha
+        tubo(na_superficie(P.cab, arco((s * .100, -.140), (s * .215, -.150), (s * .272, -.045)), .001), .0075, TRACO, H)
+        tubo(na_superficie(P.cab, arco((s * .252, -.052), (s * .275, -.034), (s * .294, -.040), 12), .001), .0065, TRACO, H)
+        # beiço de cima
+        tubo(na_superficie(P.cab, arco((0, -.158), (s * .055, -.188), (s * .112, -.138)), .002), .0070, TRACO, H)
+    tubo(na_superficie(P.cab, arco((0, -.045), (0, -.10), (0, -.160)), .001), .0065, TRACO, H)
+    # nariz
+    nz = lambda p: smax(smin(elip(p, (0, -.418, .004), (.070, .042, .040)), elip(sim(p), (.036, -.412, -.010), (.038, .034, .028)), .02),
+                        -elip(sim(p), (.034, -.452, -.010), (.014, .018, .010)), .004)
+    n, _ = malha(nz, (-.1, -.48, -.06), (.1, -.35, .07), h / 2, 'Nariz'); n.data.materials.append(toon(FOCINHO)); n.matrix_world = H; contornar(n, fino)
+    esfera((-.020, -.452, .026), (.022, .006, .008), toon((176, 128, 112), chapado=True), 24, H)
+    # língua, caindo para fora da boca
+    def lg(p):
+        d = smin(elip(p, (0, -.33, -.240), (.100, .12, .026)), elip(p, (.012, -.408, -.290), (.082, .042, .078), rot(-18, 0, 0)), .03)
+        return d
+    l, _ = malha(lg, (-.14, -.50, -.40), (.14, -.18, -.16), h / 2, 'Lingua'); l.data.materials.append(toon(LINGUA)); l.matrix_world = H; contornar(l, fino)
+    yy = lambda f, z, x=.008: min((y for y in np.linspace(-.5, -.3, 300) if f(np.array([[x, y, z]]))[0] < 0), default=-.4)
+    tubo([(.008 + .004 * i / 9, yy(lg, zz) - .001, zz) for i, zz in enumerate(np.linspace(-.245, -.320, 10))], .004, (206, 70, 92), H)
+    # patas: dedos e almofadinhas
+    for o_, c_, R in P.pes:
+        M = Matrix.Translation(Vector(c_ - R[:, 1] * .018)) @ Matrix(R.tolist()).to_4x4()
+        for x in (-.034, .034):
+            k = math.sqrt(1 - (x / .100) ** 2)
+            tubo([(x * (1 + .15 * math.cos(a)), -.119 * k * math.cos(a), .085 * k * math.sin(a)) for a in np.linspace(-.25, .85, 14)], .0062, TRACO, M)
+        S = M @ Matrix.Translation((0, 0, -.078)) @ Matrix.Rotation(math.pi, 4, 'Y') @ Matrix.Rotation(math.pi, 4, 'Z')
+        if pose == 'correndo':
+            for k in patinha(S @ Matrix.Scale(1, 4), .098, toon(MASCARA), .014): contornar(k, .003)
+    # coleira e medalha
+    eixo = Vector(P.HC - P.ta + [0, -.02, -.10]).normalized(); cc = Vector(P.ta) + (Vector(P.HC) - Vector(P.ta)) * .41 + Vector((0, -.01, 0))
+    co = faixa(P, cc, eixo, .222, .040, .022, toon(ROXO)); contornar(co, .009)
+    fr = Vector((0, -1, 0)); fr = (fr - eixo * fr.dot(eixo)).normalized(); md = (fr + Vector((0, 0, .10))).normalized()
+    mc = cc + fr * .256 + Vector((0, -.010, -.090)); Q = Matrix.Translation(mc) @ md.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    contornar(cilindro((0, 0, 0), (0, 0, 1), .078, .026, toon(OURO, .0), .008, M=Q), .008)
+    cilindro((0, 0, .0135), (0, 0, 1), .064, .003, toon((255, 222, 92)), .001, M=Q)
+    patinha(Q @ Matrix.Translation((0, 0, .015)), .050, toon(OURO_ESC, chapado=True), .003)
+    a = tubo([(0, .082 + .028 * math.cos(t), -.004 + .024 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 24)], .009, OURO, Q, False, toon(OURO)); contornar(a, .005)
+    if traje: vestir(P, h)
+    return P
+
+
+def vestir(P, h):
+    eixo = (P.tb - P.ta) / np.linalg.norm(P.tb - P.ta)
+    ao_longo = lambda p: (p - P.ta) @ eixo
+    f_frente = lambda p: -(p[..., 1] - P.ta[1]) * .75 + (p[..., 2] - P.ta[2]) * .66 - .215
+    f_tras = lambda p: ao_longo(p) - .300
+    def mangas(p):                                                          # pernas da frente
+        return np.minimum(*[caps(p, o, c, .115, .082) for o, c, _ in P.pes[:2]])
+    def ombro(p):                                                           # bainha da manga
+        return np.maximum(*[np.where((p[..., 0] > 0) == (o[0] > 0), (p - o) @ ((c - o) / np.linalg.norm(c - o)) - .085, -9)
+                            for o, c, _ in P.pes[:2]])
+    def f(p):
+        t, m = P.tronco(p), mangas(p); d = smin(t, smax(m, ombro(p), .012), .05)
+        d = smax(smax(d - .022, f_tras(p), .018), f_frente(p), .018)
+        return smax(d, -(smin(t, m, .045) - .002), .004)
+    lo = np.minimum(P.ta, P.tb) - .30; hi = np.maximum(P.ta, P.tb) + .32
+    c_, v = malha(f, lo, hi, h, 'Colete'); c = np.tile(lin(AZUL), (len(v), 1))
+    a, b = f_frente(v), f_tras(v); borda = np.maximum(a, b)
+    manga = np.maximum(-.022 - ombro(v), np.maximum(.030 - P.tronco(v), mangas(v) - .05))
+    pintar(c_, c); c_.data.materials.append(toon(cam=camadas(c_, [(CINZA, -.062 - borda), (LARANJA, -.040 - borda), (LARANJA, manga)]))); contornar(c_, .010)
+    top = P.ta + eixo * .17 + [0, 0, .245]; T = Matrix.Translation(Vector(top)) @ Vector(eixo).to_track_quat('Y', 'Z').to_matrix().to_4x4()
+    bpy.ops.mesh.primitive_cube_add(); k = bpy.context.object; k.data.transform(Matrix.Diagonal((.095, .115, .060, 1)))
+    m = k.modifiers.new('b', 'BEVEL'); m.width = .035; m.segments = 6; bpy.ops.object.shade_smooth(); k.data.materials.append(toon(CINZA)); k.matrix_world = T; contornar(k, .009)
+    for s in (1, -1):
+        contornar(esfera((s * .118, .02, 0), (.056, .130, .056), toon(LARANJA, .6), 48, T), .009)
+        contornar(cilindro((s * .118, .150, 0), (0, 1, 0), .042, .050, toon(AZUL_ESC), .010, M=T), .008)
+        p0 = P.ta + eixo * .15 + [s * .5, 0, .03]
+        for _ in range(80): p0[0] -= s * float(P.tronco(p0[None])[0] - .022)
+        D = Matrix.Translation(Vector(p0)) @ Vector((s, 0, .15)).normalized().to_track_quat('Z', 'Y').to_matrix().to_4x4()
+        contornar(cilindro((0, 0, 0), (0, 0, 1), .072, .014, toon(CINZA), .005, M=D), .006); estrela(D @ Matrix.Translation((0, 0, .008)), .056, .006, toon(LARANJA))
+
+
+def estrela(M, r, esp, m, chanfro=.002):
+    bpy.ops.mesh.primitive_circle_add(vertices=10, radius=1, fill_type='NGON'); o = bpy.context.object
+    for i, v in enumerate(o.data.vertices): v.co = v.co.normalized() * (r if i % 2 == 0 else r * .56)
+    a = o.modifiers.new('s', 'SOLIDIFY'); a.thickness = esp; a.offset = 0
+    b = o.modifiers.new('b', 'BEVEL'); b.width = chanfro; b.segments = 5
+    bpy.ops.object.shade_smooth(); o.data.materials.append(m); o.matrix_world = M; return o
+
+
+# ---------- cenários ----------
+def ceu(pares):
+    w = bpy.data.worlds.new('W'); bpy.context.scene.world = w; w.use_nodes = True; t = w.node_tree; bg = t.nodes['Background']
+    g, s, r = t.nodes.new('ShaderNodeTexCoord'), t.nodes.new('ShaderNodeSeparateXYZ'), t.nodes.new('ShaderNodeValToRGB')
+    t.links.new(g.outputs['Generated'], s.inputs[0]); t.links.new(s.outputs[2], r.inputs[0]); t.links.new(r.outputs[0], bg.inputs[0])
+    E = r.color_ramp.elements
+    for i, (p, c) in enumerate(pares):
+        e = E[i] if i < 2 else E.new(p); e.position = p; e.color = (*lin(c), 1)
+
+
+def sombra_no_chao(x, y, z, rx, ry, cor):
+    s = esfera((x, y, z), (rx, ry, .004), toon(cor, chapado=True), 64); s.name = 'Sombra'
+
+
+def estudio(P):
+    ceu([(0, (255, 214, 140)), (1, (255, 214, 140))])
+    sombra_no_chao(0, .06, -.004, .36, .50, (232, 176, 100))
+
+
+def quintal(P):
+    """Cena do planeta Quintal, no estilo do jogo."""
+    random.seed(4); ceu([(0, (255, 170, 196)), (.50, (44, 42, 150)), (.16, (196, 104, 226)), (.30, (104, 66, 206))])
+    R, yc = 9.0, .1; z = lambda x, y: -R + math.sqrt(R * R - x * x - (y - yc) ** 2)
+    GR, GR2, CA = (124, 212, 62), (52, 164, 84), (64, 176, 76)
+    esc = (.62, .80, .70); cont = (28, 70, 50)
+    esfera((0, yc, -R), R, toon(GR, sombra=esc), 256)
+    for x, y, r in ((-2.4, 4.4, .95), (2.5, 4.6, 1.1), (.2, 6.2, 1.5), (-4.6, 5.0, 1.4), (4.9, 4.4, 1.2)):
+        for dx, k in ((0, 1), (-.7, .7), (.75, .65)):
+            contornar(esfera((x + dx * r, y, z(x, y) + .05), (r * k, r * k, r * k * .8), toon(GR2, sombra=esc)), .03, cont)
+    def flor(x, y, alt, r, cor, inc):
+        b = Vector((x, y, z(x, y))); t = b + Vector((inc * alt, 0, alt))
+        pts = [tuple(b.lerp(t, k) + Vector((-inc * alt * .9 * math.sin(math.pi * k) * .4, 0, 0))) for k in np.linspace(0, 1, 24)]
+        contornar(tubo(pts, r * .10, CA, None, False, toon(CA, sombra=esc)), .014, cont)
+        n = Vector((-x * .12, -1, .30)).normalized(); qd = n.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+        for i in range(9):
+            a = i * 2 * math.pi / 9
+            M = Matrix.Translation(t) @ qd @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Translation((r * .66, 0, -.02 * (i % 2)))
+            contornar(esfera((0, 0, 0), (r * .42, r * .235, r * .07), toon(cor), 32, M), .014, (120, 30, 70) if cor[1] < 200 else (150, 96, 40))
+        contornar(esfera((0, 0, 0), (r * .36, r * .36, r * .22), toon((255, 196, 30), .7), 48, Matrix.Translation(t + n * r * .05) @ qd), .014, (150, 80, 10))
+        for l in (-1, 1):
+            M = Matrix.Translation(Vector(pts[8]) + Vector((l * r * .46, 0, .06))) @ Euler((.5, -l * .5, 0)).to_matrix().to_4x4()
+            contornar(esfera((0, 0, 0), (r * .44, r * .17, r * .06), toon(CA, sombra=esc), 32, M), .012, cont)
+    flor(-1.45, 1.9, 1.75, .66, (255, 104, 172), -.14); flor(2.0, 2.2, 1.45, .70, (255, 250, 240), .12)
+    flor(-3.0, 3.4, 2.6, .80, (255, 250, 240), -.06); flor(3.5, 3.7, 2.6, .85, (255, 104, 172), .08)
+    for x, y, a, cor in ((1.75, 1.0, .32, (255, 92, 110)), (-1.35, .55, .25, (150, 96, 240)), (2.5, 1.5, .24, (150, 96, 240))):
+        zz = z(x, y); contornar(cilindro((x, y, zz + a * .4), (0, 0, 1), a * .26, a * .95, toon((255, 240, 214)), a * .1), .009)
+        contornar(esfera((x, y, zz + a * .85), (a * .78, a * .78, a * .55), toon(cor, .5)), .010)
+        for px, pz, pr in ((-.25, .22, .15), (.28, .12, .12), (.02, .40, .11)):
+            d = Vector((px, -math.sqrt(max(.05, 1 - px * px - pz * pz * 3)) * .9, pz * 1.5)).normalized()
+            esfera(Vector((x, y, zz + a * .85)) + Vector((d.x * .78, d.y * .78, d.z * .55)) * a, a * pr, toon((255, 246, 230), chapado=True), 24)
+    for _ in range(80):
+        x, y = random.uniform(-2.8, 2.8), random.uniform(-1.9, 2.6)
+        for i in (-1, 0, 1):
+            g = random.uniform(.05, .09); tubo([(x + i * .018, y, z(x, y) - .01), (x + i * .032, y, z(x, y) + g * .6), (x + i * .062, y, z(x, y) + g)], .008, GR2, None, False, toon(GR2, chapado=True))
+    contornar(esfera((-5.6, 22, 8.6), 1.9, toon((255, 176, 92), sombra=(.86, .55, .66)), 96), .07, (110, 40, 110))
+    an = faixa(P, (-5.6, 22, 8.6), (.35, -.50, 1), 2.9, .05, .34, toon((255, 236, 180), chapado=True)); contornar(an, .05, (110, 40, 110))
+    for _ in range(60): esfera((random.uniform(-15, 15), 28, random.uniform(5, 17)), random.uniform(.03, .08), toon((255, 250, 226), chapado=True), 8)
+    for x, y, zz, g in ((-.80, -.45, .62, .3), (.92, -.10, .95, -.2), (.66, -.75, .22, .2), (-.98, .25, 1.20, -.3)):
+        contornar(estrela(Matrix.Translation((x, y, zz)) @ Euler((math.pi / 2, g, 0)).to_matrix().to_4x4(), .115, .055, toon((255, 206, 50), 0), .022), .010, (150, 84, 10))
+    sombra_no_chao(.02, .08, z(0, .1) - .001, .42, .62, (70, 160, 62))
+
+
+VISTAS = {  # pose, traje, cenário, câmera, alvo, lente
+    'frente': ('parada', 0, estudio, (0, -6, .90), (0, 0, .80), 92),
+    'lado': ('parada', 0, estudio, (-6, -.05, .95), (0, -.05, .80), 92),
+    'tras': ('parada', 0, estudio, (2.4, 5.2, 1.5), (0, 0, .78), 92),
+    'tres_quartos': ('parada', 1, estudio, (-2.9, -5.1, 1.2), (0, -.03, .80), 92),
+    'rosto': ('parada', 0, estudio, (-1.3, -4.6, 1.15), (0, -.30, 1.06), 125),
+    'correndo': ('correndo', 0, quintal, (-2.5, -4.9, .75), (.05, -.02, .88), 90),
+    'patrulheira': ('correndo', 1, quintal, (-2.5, -4.9, .75), (.05, -.02, .88), 90),
 }
 
 
 def main():
-    a = sys.argv[1:]; rapido = '--rapido' in a; glb = '--glb' in a; a = [x for x in a if not x.startswith('--')]
-    saida, vistas = a[0], a[1:] or list(VISTAS)
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    partes = construir(.011 if rapido else .0065)
-    if glb:
-        bpy.ops.object.select_all(action='DESELECT')
-        for o in partes['corpo'] + partes['traje']: o.select_set(True)
-        bpy.ops.export_scene.gltf(filepath=saida + '/pacoca.glb', use_selection=True, export_apply=True, export_vertex_color='ACTIVE')
-    cena(24 if rapido else 48, (560, 560) if rapido else (1200, 1200))
-    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); bpy.context.collection.objects.link(cam); bpy.context.scene.camera = cam
-    for n in vistas:
-        if n == 'quintal': quintal()
-        pos, alvo, lente, tr, cp = VISTAS[n]
-        for o in partes['traje']: o.hide_render = not tr
-        for o in partes['capacete']: o.hide_render = not cp
-        cam.location = pos; cam.data.lens = lente
+    a = sys.argv[1:]; rapido = '--rapido' in a; a = [x for x in a if not x.startswith('--')]
+    for n in a[1:] or list(VISTAS):
+        pose, traje, fundo, pos, alvo, lente = VISTAS[n]
+        bpy.ops.wm.read_factory_settings(use_empty=True); _mats.clear()
+        P = construir(pose, .010 if rapido else .0065, traje); fundo(P)
+        s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = 12 if rapido else 32; s.cycles.use_denoising = True
+        s.cycles.max_bounces = 0; s.cycles.transparent_max_bounces = 48; s.cycles.use_adaptive_sampling = False
+        s.render.resolution_x = s.render.resolution_y = 560 if rapido else 1300; s.view_settings.view_transform = 'Standard'
+        cam = objeto('camera', bpy.data.cameras.new('c')); s.camera = cam; cam.location = pos; cam.data.lens = lente
         cam.rotation_euler = (Vector(alvo) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
-        bpy.context.scene.render.filepath = f'{saida}/{n}.png'; bpy.ops.render.render(write_still=True)
+        s.render.filepath = f'{a[0]}/{n}.png'; bpy.ops.render.render(write_still=True)
 
 
 if __name__ == '__main__':
