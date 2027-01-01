@@ -18,7 +18,7 @@
 ```
 project.godot          configurações e controles
 docs/                  documentos (o Godot ignora esta pasta)
-personagens/           pacoca, florzinha, stark, dino, vandinha, rapadura, seu_lalau, moradores
+personagens/           pacoca, florzinha, stark, dino, vandinha, rapadura, pelucia, seu_lalau, moradores
 inimigos/              comuns e generais
 fases/                 abertura, feira_do_osso, quintal, ferrugem, mare, penumbra, colosso
 objetos/               biscoitos, portas, alavancas, ímãs, pontos de controle
@@ -39,7 +39,7 @@ Os que o Godot mantém sempre carregados (*autoload*) são poucos, para evitar q
 
 | Sistema | Responsabilidade | Sempre carregado |
 |---|---|---|
-| `progresso` | Fase atual, amigos resgatados, biscoitos, melhorias e pistas; salvar e carregar | Sim |
+| `progresso` | Fase atual, amigos resgatados, biscoitos, melhorias, pistas, missões e pontos de patrulha; salvar e carregar | Sim |
 | `troca_de_fase` | Carregar fases com tela de transição | Sim |
 | `legendas` | Fila de falas: quem fala, som e texto | Sim |
 | `opcoes` | Dificuldade, controles, som e acessibilidade | Sim |
@@ -47,6 +47,7 @@ Os que o Godot mantém sempre carregados (*autoload*) são poucos, para evitar q
 | `companheiro` | Amigo que segue a Paçoca e executa a ajuda pedida | Não |
 | `voo` | Nave na Abertura e nos trechos espaciais | Não |
 | `chefe` | Etapas de uma luta contra general | Não |
+| `missao` | Objetivos, situação e recompensa de uma missão extra, descritos em `dados/` | Não |
 | `camera` | Câmera que segue, evita paredes e enquadra chefes | Não |
 
 ### Como as partes conversam

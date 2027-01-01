@@ -1,6 +1,6 @@
 # Desenho do jogo
 
-Este documento define como se joga. A história vem do roteiro aprovado, e aqui ela aparece sem revelar o mistério nem o final. Os itens marcados com 🔶 são propostas novas, que não estavam no roteiro.
+Este documento define como se joga. A história vem do roteiro aprovado, e aqui ela aparece sem revelar o mistério nem o final. Os itens marcados com 🔶 são propostas novas, que não estavam no roteiro nem foram pedidas pelo Caego.
 
 ## O jogo em resumo
 
@@ -9,7 +9,7 @@ Este documento define como se joga. A história vem do roteiro aprovado, e aqui 
 | Gênero | Aventura e plataforma 3D em terceira pessoa, para um jogador |
 | Plataforma | Computador, com teclado e mouse ou controle |
 | Público | 10 a 12 anos |
-| Duração 🔶 | Meta de 4 a 6 horas na história principal |
+| Duração | 6 horas só com a história e até 8 com as missões extras |
 | Estrutura | Seis fases em ordem fixa, com a Feira do Osso entre elas |
 | Falas | Latidos, miados e outros sons, com legendas em português |
 | Compras | Só com biscoitos ganhos jogando, sem dinheiro de verdade e sem caixas-surpresa |
@@ -21,6 +21,21 @@ Este documento define como se joga. A história vem do roteiro aprovado, e aqui 
 1. **Ninguém resolve tudo sozinho.** Todo obstáculo importante pede a Paçoca mais um amigo.
 2. **O defeito é a solução.** Ser pesada, reclamar ou errar o conserto sempre acaba ajudando.
 3. **Perigo sem crueldade.** Robôs são atordoados ou desligados, e criaturas fogem ou mudam de lado. Ninguém morre.
+
+### Como o tempo se divide 🔶
+
+São metas para orientar o tamanho das fases, a confirmar com crianças jogando.
+
+| Parte | História | Missões extras |
+|---|---|---|
+| Abertura | 25 min | – |
+| 1. Quintal | 60 min | 30 min |
+| 2. Ferrugem | 60 min | 30 min |
+| 3. Maré | 65 min | 30 min |
+| 4. Penumbra | 65 min | 30 min |
+| Final: Colosso | 50 min | – |
+| Visitas à Feira do Osso | 35 min | – |
+| **Total** | **6 h** | **2 h** |
 
 ## Controles 🔶
 
@@ -93,6 +108,22 @@ Cada luta tem três etapas, e a última sempre depende de ajuda.
 | Moreia | Fugir e escolher o túnel certo com o sonar | Dino quebra o vidro com o miado | Bolhudos incham e prendem a general no cano |
 | Coruja | Atrair a luz sob o escudo da Vandinha | Dino derruba os espelhos e a luz volta | Vagalumes se acendem e o general dorme |
 
+### General Pelúcia, o braço direito
+
+Pelúcia é um chow-chow enorme e fofo, apaixonado pela Comandante Rapadura. Faz tudo por ela, e ela sempre o trata mal. No jogo ele é o rival que volta: cada general guarda um planeta, mas o Pelúcia persegue a Paçoca por todos. 🔶
+
+**Como ele luta 🔶:** a cabeçada afunda no pelo e a Paçoca quica para trás. Para vencê-lo, é preciso usar o lugar contra o pelo dele. Cada encontro é curto, no meio da fase, e termina com ele recuando para dar a notícia à comandante.
+
+| Onde | O que o jogador faz |
+|---|---|
+| Quintal | Atraí-lo para os carrapichos, que grudam no pelo até ele mal conseguir andar |
+| Ferrugem | Fazê-lo passar pelas esteiras, que enchem o pelo de eletricidade e atraem sucata |
+| Maré | Molhá-lo com as ondas, porque o pelo encharcado pesa demais |
+| Penumbra | Descobri-lo no escuro: ele se esconde bem, mas a sombra é grande demais |
+| Colosso | Luta completa em três etapas, que junta os truques dos quatro planetas |
+
+Antes ou depois de cada encontro, o rádio dele fica ligado e o jogador ouve como a comandante o trata. Assim, a cada planeta, o rival dá mais pena do que medo. As falas e o destino dele são definidos no roteiro.
+
 ### Inimigos comuns 🔶
 
 Quatro comportamentos servem para o jogo inteiro. Cada planeta muda a aparência e um detalhe, o que dá variedade sem criar tudo do zero.
@@ -103,6 +134,43 @@ Quatro comportamentos servem para o jogo inteiro. Cada planeta muda a aparência
 | Corredor | Avança em linha reta | Desviar e deixar bater na parede |
 | Atirador | Lança bolhas de energia que prendem por um instante | Rolar até perto e dar cabeçada |
 | Blindado | Não sente a cabeçada pela frente | Pedir ajuda a um amigo |
+
+## Missões extras
+
+São pequenas aventuras de 5 a 15 minutos, três por planeta. Nenhuma é obrigatória e nenhuma tem tempo limite. Quem precisa de ajuda aparece com um balão sobre a cabeça, e a missão fica anotada no mural do cantinho da patrulha.
+
+As missões abaixo são propostas. 🔶
+
+| Planeta | Missão | O que fazer | Recompensa principal |
+|---|---|---|---|
+| Quintal | O Brotinho perdido | Seguir pegadas com o sonar e levar o filhote para casa | Biscoitos |
+| Quintal | Jardim bagunçado | Plantar sementes nos canteiros podados, sem os vigias verem | Objeto raro |
+| Quintal | O fruto lá no alto | Voltar com o Dino, que escala a árvore e reclama o caminho todo | Acessório: chapéu de folha |
+| Ferrugem | Etiqueta nova | Achar as peças que faltam em três Ferrujinhas | Biscoitos |
+| Ferrugem | Corrida de esteira | Vencer um percurso contra um Ferrujinha convencido | Objeto raro |
+| Ferrugem | A vitrine trancada | Voltar com o Dino para quebrar o vidro com o miado | Acessório: óculos de solda |
+| Maré | Bolhudo assustado | Acompanhar um Bolhudo que incha a cada susto | Biscoitos |
+| Maré | Carga afundada | Empurrar caixas pelo fundo do mar contra a correnteza | Objeto raro |
+| Maré | Concerto das conchas | Repetir com latidos a melodia das conchas | Acessório: boia de patinho |
+| Penumbra | Acende a vila | Reacender lanternas sem ser vista pelos holofotes | Biscoitos |
+| Penumbra | Mensagem em código | Juntar pedaços de uma mensagem para a Vandinha decifrar | Objeto raro |
+| Penumbra | Foto de família | Achar o álbum perdido de uma família de Vagalumes | Acessório: lanterna de coleira |
+
+**Quando jogar:** durante a fase ou depois, porque a Paçoca pode voltar da Feira aos planetas já libertados. Nos trechos em que a história não deixa voltar, as missões pendentes esperam até depois do final.
+
+### Pontos de patrulha 🔶
+
+Toda missão também dá pontos de patrulha. Eles não se gastam: somam e sobem a patente da Paçoca, e cada patente libera um traje novo na loja, sem custo.
+
+| Missões completas | Patente |
+|---|---|
+| 0 | Recruta |
+| 3 | Patrulheira |
+| 6 | Exploradora |
+| 9 | Capitã |
+| 12 | Lenda da Galáxia |
+
+Os pontos são só do próprio jogador, sem placar contra outras crianças.
 
 ## Feira do Osso
 
@@ -115,14 +183,15 @@ A Feira é um lugar pequeno e sem perigo, visitado depois da abertura e de cada 
 | Depois de Ferrugem | Oficina completa do Stark e banca dos Ferrujinhas |
 | Depois de Maré | Banca dos Bolhudos e cantinho do Dino |
 | Depois de Penumbra | Passagem curta, conforme o roteiro |
-| Depois do final | Festa, com planetas abertos para buscar o que faltou 🔶 |
+| Depois do final | Festa, com os planetas abertos para terminar missões e buscar o que faltou 🔶 |
 
 ### O que se ganha e onde se usa
 
 | Item | Como se consegue | Onde se usa |
 |---|---|---|
-| Biscoito estelar | Espalhado nas fases e dado por moradores ajudados | Loja e oficina |
-| Objeto raro | Três escondidos em cada planeta 🔶 | Banca de trocas, por peças especiais |
+| Biscoito estelar | Espalhado nas fases e ganho em missões extras | Loja e oficina |
+| Objeto raro | Três por planeta: dois escondidos e um em missão extra 🔶 | Banca de trocas, dois por uma peça especial |
+| Ponto de patrulha | Missões extras | Patentes, que liberam trajes |
 | Peça especial | Só na banca de trocas | Último nível de cada melhoria |
 | Pista | Encontrada ao seguir a história | Mural no cantinho da patrulha |
 
@@ -140,7 +209,7 @@ Cada melhoria tem três níveis. Os dois primeiros custam biscoitos, e o terceir
 
 A loja também vende trajes e acessórios, que só mudam a aparência.
 
-**Equilíbrio:** quem segue só o caminho principal consegue comprar cerca de metade das melhorias e termina o jogo sem repetir fases. Nenhuma melhoria é obrigatória. Os preços serão definidos em teste.
+**Equilíbrio:** quem segue só o caminho principal consegue comprar cerca de metade das melhorias e termina o jogo sem repetir fases. Quem faz também as missões extras e acha os objetos raros consegue todas. Nenhuma melhoria é obrigatória. Os preços serão definidos em teste.
 
 ## Dificuldade e acessibilidade 🔶
 
