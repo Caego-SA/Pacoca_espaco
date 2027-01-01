@@ -240,7 +240,7 @@ Durante o jogo aparecem só os corações, os biscoitos, o rosto do amigo atual 
 
 ## Direção visual e sonora
 
-O estilo visual ainda será definido com o Caego, a partir de fotos da Paçoca e dos amigos. Já dá para fixar o que cada lugar precisa comunicar:
+O estilo é inspirado em *Mario + Rabbids Sparks of Hope*, a pedido do Caego: cores vivas, formas arredondadas, luz quente e expressões exageradas. Serve de referência de clima, sem copiar personagens, cenários ou símbolos. Os personagens partem de fotos da turma, que não entram neste repositório. Já dá para fixar o que cada lugar precisa comunicar:
 
 | Lugar | Sensação | Som |
 |---|---|---|
