@@ -18,7 +18,7 @@
 ```
 project.godot          configurações e controles
 docs/                  documentos (o Godot ignora esta pasta)
-personagens/           pacoca, florzinha, stark, dino, vandinha, rapadura, pelucia, seu_lalau, moradores
+personagens/           pacoca, florzinha, stark, dino, vandinha, rapadura, pelucio, seu_lalau, moradores
 inimigos/              comuns e generais
 fases/                 abertura, feira_do_osso, quintal, ferrugem, mare, penumbra, colosso
 objetos/               biscoitos, portas, alavancas, ímãs, pontos de controle

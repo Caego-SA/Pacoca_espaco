@@ -9,8 +9,8 @@ A ordem segue o risco: primeiro o que pode não funcionar, depois o que só dá 
 | 3. Visual | Aparência dos personagens e estilo dos planetas | Caego reconhece a Paçoca e os amigos nos desenhos |
 | 4. Teste de movimento | Paçoca em um cenário cinza: andar, pular, rolar, cabeçada, sonar e câmera | É gostoso de controlar e roda bem em um computador simples |
 | 5. Primeira parte jogável | Abertura, Feira do Osso e Quintal completos, com missões extras, arte e som | Crianças de 10 a 12 anos jogam sem ajuda e querem continuar |
-| 6. Ferrugem e Maré | Mais duas fases, com Stark, Dino e o primeiro duelo com o Pelúcia | As duas fases jogáveis do começo ao fim |
-| 7. Penumbra e Colosso | Vandinha, troca de personagens, luta contra o Pelúcia e final | A história inteira jogável |
+| 6. Ferrugem e Maré | Mais duas fases, com Stark, Dino e o primeiro duelo com o Pelúcio | As duas fases jogáveis do começo ao fim |
+| 7. Penumbra e Colosso | Vandinha, troca de personagens, luta contra o Pelúcio e final | A história inteira jogável |
 | 8. Acabamento | Equilíbrio, opções, correções e testes | Jogo pronto para distribuir |
 
 **As etapas 4 em diante criam algo jogável e só começam com autorização expressa do Caego.**

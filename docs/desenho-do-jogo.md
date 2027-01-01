@@ -108,9 +108,9 @@ Cada luta tem três etapas, e a última sempre depende de ajuda.
 | Moreia | Fugir e escolher o túnel certo com o sonar | Dino quebra o vidro com o miado | Bolhudos incham e prendem a general no cano |
 | Coruja | Atrair a luz sob o escudo da Vandinha | Dino derruba os espelhos e a luz volta | Vagalumes se acendem e o general dorme |
 
-### General Pelúcia, o braço direito
+### General Pelúcio, o braço direito
 
-Pelúcia é um chow-chow enorme e felpudo, de língua azul, apaixonado pela Comandante Rapadura. Comanda os outros quatro generais e faz tudo por ela, que sempre o trata mal. É educado e nunca usa armas: luta com o corpo e com o pelo.
+Pelúcio é um chow-chow macho, enorme e felpudo, de língua azul, apaixonado pela Comandante Rapadura. Comanda os outros quatro generais e faz tudo por ela, que sempre o trata mal. É educado e nunca usa armas: luta com o corpo e com o pelo.
 
 | Onde | Papel na fase |
 |---|---|
@@ -122,7 +122,7 @@ Pelúcia é um chow-chow enorme e felpudo, de língua azul, apaixonado pela Coma
 
 **Como ele luta 🔶:** a cabeçada afunda no pelo e a Paçoca quica para trás. Bater de frente não funciona, e é preciso usar o lugar e os amigos.
 
-- **Duelo em Ferrugem:** o jogador descobre que a cabeçada não funciona e atrai o Pelúcia para as esteiras. O pelo se enche de eletricidade e gruda sucata, o que o deixa lento até a comandante chamá-lo.
+- **Duelo em Ferrugem:** o jogador descobre que a cabeçada não funciona e atrai o Pelúcio para as esteiras. O pelo se enche de eletricidade e gruda sucata, o que o deixa lento até a comandante chamá-lo.
 - **Luta na Colosso, em três etapas:**
   1. Desviar das investidas e fazê-lo encalhar nas portas, porque ele é largo demais.
   2. Trocar entre os amigos para abrir o pelo: o propulsor do Stark sopra, e a Florzinha segura.
