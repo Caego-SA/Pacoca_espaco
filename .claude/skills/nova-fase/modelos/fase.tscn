@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[node name="Fase" type="Node3D"]
+
+[node name="Inicio" type="Marker3D" parent="."]
+
+[node name="Cenario" type="Node3D" parent="."]
+
+[node name="Trechos" type="Node3D" parent="."]
+
+[node name="PontosDeControle" type="Node3D" parent="."]
+
+[node name="Inimigos" type="Node3D" parent="."]
+
+[node name="Moradores" type="Node3D" parent="."]
+
+[node name="Itens" type="Node3D" parent="."]

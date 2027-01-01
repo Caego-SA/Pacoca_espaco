@@ -18,3 +18,21 @@ O roteiro completo fica fora deste repositório, porque o repositório é públi
 2. No Godot, escolha **Importar** e selecione o arquivo `project.godot` desta pasta.
 
 O projeto abre vazio: por enquanto há só as pastas, os controles e as configurações.
+
+## Trabalhar com o Claude Code no computador
+
+O projeto já traz automações em `.claude/`. Para funcionarem no Windows, instale:
+
+1. [Git para Windows](https://git-scm.com/downloads/win), que executa os scripts.
+2. [Python](https://www.python.org/downloads/) 3.11 ou mais novo e, no terminal, `pip install "gdtoolkit==4.8.0"`, que formata o código.
+3. A variável de ambiente `GODOT`, com o caminho do executável do Godot 4.8.
+
+Ao abrir esta pasta no Claude Code e confiar nela, aceite a instalação do plugin GodotPrompter.
+
+| Automação | O que faz |
+|---|---|
+| Ao editar um `.gd` | Formata o código e aponta erros de estilo |
+| Ao terminar uma tarefa | Abre o projeto no Godot sem janela e acusa erros |
+| `/nova-fala` | Acrescenta uma fala à tabela de legendas |
+| `/nova-fase` | Monta a base de uma fase, depois de autorizada |
+| `revisor-pacoca` | Revisa público, violência, padrões e segredos da história |
